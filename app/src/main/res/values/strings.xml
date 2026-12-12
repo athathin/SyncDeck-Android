@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SyncDeck</string>
+    <string name="tile_clip">Send clipboard to PC</string>
+    <string name="share_label">Send to PC</string>
+    <string name="mirror_label">SyncDeck: notifications on the PC</string>
+</resources>

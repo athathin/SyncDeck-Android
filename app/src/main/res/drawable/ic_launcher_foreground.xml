@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SyncDeck: the PC icon's two arrows going round (white and warm), inside the adaptive icon's safe zone -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="6.7" android:strokeLineCap="round"
+        android:pathData="M37.09,47.84 A18,18 0 0 1 68.74,43.68" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M73.82,50.93 L74.18,36.27 L59.93,46.25 z" />
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFD36E" android:strokeWidth="6.7" android:strokeLineCap="round"
+        android:pathData="M70.91,60.16 A18,18 0 0 1 39.26,64.32" />
+    <path android:fillColor="#FFFFD36E" android:pathData="M34.18,57.07 L33.82,71.73 L48.07,61.75 z" />
+</vector>

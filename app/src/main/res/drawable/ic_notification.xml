@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the status bar icon: the two arrows going round, in one color -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="2.4" android:strokeLineCap="round"
+        android:pathData="M5.42,9.61 A7,7 0 0 1 17.73,7.98" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M19.97,11.18 L19.94,4.86 L14.04,8.98 z" />
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="2.4" android:strokeLineCap="round"
+        android:pathData="M18.58,14.39 A7,7 0 0 1 6.27,16.02" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M4.03,12.82 L4.06,19.14 L9.96,15.02 z" />
+</vector>

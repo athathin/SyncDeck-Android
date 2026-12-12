@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- files opened from the app (received from the PC, synced, in the bin): anywhere on the phone's storage -->
+<paths>
+    <root-path name="storage" path="/" />
+    <cache-path name="cache" path="." />
+</paths>
