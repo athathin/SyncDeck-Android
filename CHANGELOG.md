@@ -3,6 +3,12 @@
 What changed in each version of SyncDeck. The newest version is always on the
 [releases page](https://github.com/athathin/SyncDeck-Android/releases/latest), and SyncDeck installs it by itself (Settings › Updates).
 
+## 0.1.1 (13 Dec 2026)
+
+New:
+- **Sent notifications** have their own channel, "Sent to the PC", and pop up like the "files from the PC" ones
+  instead of sitting silently in the shade. When some files couldn't be sent, the note says so in the same way.
+
 ## 0.1.0 (13 Dec 2026)
 
 The first release on GitHub. Version numbers start again from 0.1.0 here.

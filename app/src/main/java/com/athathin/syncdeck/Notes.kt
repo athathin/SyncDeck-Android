@@ -19,6 +19,7 @@ object Notes {
     const val LINK = "link"
     const val FILES = "files"
     const val PROGRESS = "progress"
+    const val SENT = "sent"
 
     const val ID_LINK = 1
     const val ID_RECEIVED = 2
@@ -36,6 +37,9 @@ object Notes {
             },
             NotificationChannel(FILES, "Files from the PC", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "Files sent from the PC, camera backups, and problems"
+            },
+            NotificationChannel(SENT, "Sent to the PC", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Files you shared reached the PC"
             },
             NotificationChannel(PROGRESS, "Sending", NotificationManager.IMPORTANCE_LOW).apply {
                 description = "Files on their way to the PC"
@@ -94,12 +98,12 @@ object Notes {
             count == 0 -> "Couldn't send to $pc: it'll try again when the PC is reachable"
             else -> "$count sent, $failed waiting to try again"
         }
-        post(context, ID_SENT, NotificationCompat.Builder(context, PROGRESS)
+        post(context, ID_SENT, NotificationCompat.Builder(context, if (failed == 0) SENT else FILES)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Sent to the PC")
             .setContentText(text)
             .setAutoCancel(true)
-            .setTimeoutAfter(15_000)
+            .setTimeoutAfter(60_000)
             .setContentIntent(openApp(context, "files"))
             .build())
     }
