@@ -12,7 +12,7 @@
   <a href="https://github.com/athathin/AppDeck#the-deck-apps">The Deck apps</a>
 </p>
 
-<p align="center"><img src="docs/screenshots/home.png" width="240" alt="Home"> <img src="docs/screenshots/updates.png" width="240" alt="Updates"></p>
+<p align="center"><img src="docs/screenshots/home.png" width="240" alt="Home"> <img src="docs/screenshots/updates.png" width="240" alt="Settings › System"></p>
 
 SyncDeck for Android keeps folders the same on the phone and your PC over your home Wi-Fi, backs up the camera, sends files and the clipboard both ways, and shows the phone's notifications and calls on the PC. It talks only to your own PC, encrypted.
 
@@ -21,7 +21,7 @@ SyncDeck for Android keeps folders the same on the phone and your PC over your h
 | Feature | Preview |
 | :-- | :-- |
 | **Home**<br>The PC, quick send of files and the clipboard, camera backup and synced folders. | <a href="docs/screenshots/home.png"><img src="docs/screenshots/home.png" width="240" alt="Home"></a> |
-| **Updates**<br>Settings › Updates: installs new versions by itself, Check now, and the release notes. | <a href="docs/screenshots/updates.png"><img src="docs/screenshots/updates.png" width="240" alt="Updates"></a> |
+| **Settings**<br>Laid out like every Deck app: SyncDeck's own sections, a light or dark look (Appearance), and System: updates by itself, Check now, the release notes and Uninstall. | <a href="docs/screenshots/updates.png"><img src="docs/screenshots/updates.png" width="240" alt="Settings › System"></a> |
 
 ## Everything it does
 
@@ -40,7 +40,7 @@ SyncDeck for Android keeps folders the same on the phone and your PC over your h
 
 ## Updates
 
-SyncDeck keeps itself up to date from this page's releases (**Settings › Updates**, on by default): once a day, when it opens, it downloads the latest release and hands it to Android's installer, which may ask you to confirm. After an update the **release notes** show what changed, once (*Don't show again* turns that off; Settings shows them any time). [Report a bug, request a feature, or share a thought](https://github.com/athathin/SyncDeck-Android/issues/new/choose).
+SyncDeck keeps itself up to date from this page's releases (**Settings › System**, on by default): once a day, when it opens, it downloads the latest release and hands it to Android's installer, which may ask you to confirm. After an update the **release notes** show what changed, once (*Don't show again* turns that off; Settings shows them any time). [Report a bug, request a feature, or share a thought](https://github.com/athathin/SyncDeck-Android/issues/new/choose).
 
 ## Build from source
 

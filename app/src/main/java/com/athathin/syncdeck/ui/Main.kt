@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
@@ -52,7 +51,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -69,14 +67,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import com.athathin.syncdeck.BuildConfig
 import com.athathin.syncdeck.Engine
 import com.athathin.syncdeck.MainActivity
 import com.athathin.syncdeck.MainViewModel
@@ -86,14 +80,24 @@ import com.athathin.syncdeck.data.FolderView
 import java.io.File
 import kotlinx.coroutines.delay
 
-/** The app: pairing first; then Home, Folders, Sent & received and the bin, with Settings from the top bar. */
+/** The app: pairing first (with a gear for Settings); then Home, Folders, Sent & received and the bin, with Settings from the top bar. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Main(vm: MainViewModel, activity: MainActivity) {
     val tick by vm.store.changed.collectAsState()
     val pc = remember(tick) { vm.store.pc }
+    if (vm.showSettings) {
+        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) { SettingsScreen(vm, activity, tick) }
+        return
+    }
     if (pc == null) {
-        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) { PairScreen(vm, activity::scan) }
+        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+            PairScreen(vm, activity::scan)
+            // drawn after the pairing screen so it sits on top of it and can be tapped
+            IconButton(onClick = { vm.showSettings = true }, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)) {
+                Icon(Icons.Filled.Settings, contentDescription = "Settings", tint = Pd.Muted)
+            }
+        }
         return
     }
     Scaffold(
@@ -138,7 +142,6 @@ fun Main(vm: MainViewModel, activity: MainActivity) {
             }
         }
     }
-    if (vm.showSettings) SettingsDialog(vm, activity, tick)
     vm.picking?.let { folder ->
         FolderPicker(
             title = "Phone folder for ${folder.name}",
@@ -474,129 +477,5 @@ private fun BinPage(vm: MainViewModel, activity: MainActivity, tick: Long) {
         text = { Text("${items.size} files will be deleted for good.") },
         confirmButton = { TextButton(onClick = { confirmEmpty = false; vm.bin.empty() }) { Text("Empty", color = Pd.Bad) } },
         dismissButton = { TextButton(onClick = { confirmEmpty = false }) { Text("Cancel") } },
-    )
-}
-
-// ---------- settings ----------
-
-@Composable
-private fun SettingsDialog(vm: MainViewModel, activity: MainActivity, tick: Long) {
-    val store = vm.store
-    val pc = remember(tick) { store.pc }
-    var confirmUnpair by remember { mutableStateOf(false) }
-    androidx.activity.compose.BackHandler { vm.showSettings = false }
-    run {
-        Surface(color = Pd.Background, modifier = Modifier.fillMaxSize().clickable(enabled = false) {}) {
-            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)) {
-                    IconButton(onClick = { vm.showSettings = false }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
-                    Text("Settings", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                }
-                LazyColumn {
-                    item {
-                        Card {
-                            SwitchRow("Stay connected", "While on Wi-Fi, SyncDeck keeps in touch with the PC: text copied there arrives here at once, files sent from it come down, and folders it changed sync right away. Shows a quiet notification. Off: it checks every 15 minutes and when you open the app.",
-                                      remember(tick) { store.stayConnected }) { vm.stayConnected(it) }
-                            SwitchRow("Text copied on the PC comes to this phone's clipboard", null, remember(tick) { store.clipFromPc }) { store.clipFromPc = it }
-                            Spacer(Modifier.height(6.dp))
-                            Muted("To send this phone's clipboard to the PC: the \"Send clipboard\" button, the notification's button, or add the \"Send clipboard to PC\" tile to Quick Settings.", 12)
-                        }
-                    }
-                    item {
-                        Card {
-                            val mirror = remember(tick) { store.mirrorNotes }
-                            val access = remember(tick) { com.athathin.syncdeck.MirrorListener.hasAccess(activity) }
-                            val pcWants = remember(tick) { store.state?.notifications }
-                            SwitchRow("Notifications on the PC", "This phone's notifications show up on the PC, with their buttons: reply to messages there, and closing one there clears it here. Needs \"Stay connected\" and the home Wi-Fi.",
-                                      mirror) { vm.mirror(it, activity) }
-                            if (mirror) {
-                                if (!access) {
-                                    Spacer(Modifier.height(6.dp))
-                                    Muted("SyncDeck needs notification access: turn it on for SyncDeck on the page that opens.", 13, Pd.Warn)
-                                    Muted("If Android says it's a restricted setting: open App info, tap ⋮ (top right) › Allow restricted settings, then try again.", 12)
-                                    Row {
-                                        TextButton(onClick = activity::askForNotificationAccess) { Text("Give access") }
-                                        TextButton(onClick = activity::openAppInfo) { Text("App info") }
-                                    }
-                                } else if (pcWants == false) {
-                                    Spacer(Modifier.height(6.dp))
-                                    Muted("The PC isn't showing them: turn on \"Show the phone's notifications\" in SyncDeck's Settings there (SyncDeck 0.2 or newer).", 12, Pd.Warn)
-                                }
-                                TextButton(onClick = { vm.pickingApps = true }) {
-                                    val off = remember(tick) { store.mirrorBlocked.size }
-                                    Text(if (off == 0) "Apps: all" else "Apps: all but $off")
-                                }
-                            }
-                        }
-                    }
-                    item {
-                        Card {
-                            val calls = remember(tick) { store.callAlerts }
-                            val access = remember(tick) { com.athathin.syncdeck.MirrorListener.hasAccess(activity) }
-                            val missing = remember(tick) { com.athathin.syncdeck.Calls.missing(activity) }
-                            SwitchRow("Calls on the PC", "A call ringing here rings on the PC too: answer it there (then talk on the phone or earbuds), decline it, or decline with a text. Calls can also be started from the PC (its tray menu), finding people by name.",
-                                      calls) { vm.calls(it, activity) }
-                            if (calls) {
-                                if (!access) {
-                                    Spacer(Modifier.height(6.dp))
-                                    Muted("Calls are noticed through notification access: turn it on for SyncDeck.", 13, Pd.Warn)
-                                    TextButton(onClick = activity::askForNotificationAccess) { Text("Give access") }
-                                }
-                                if (missing.isNotEmpty()) {
-                                    Spacer(Modifier.height(6.dp))
-                                    val what = missing.map {
-                                        when (it) {
-                                            android.Manifest.permission.ANSWER_PHONE_CALLS -> "answering"
-                                            android.Manifest.permission.CALL_PHONE -> "calling"
-                                            android.Manifest.permission.READ_CONTACTS -> "contacts"
-                                            else -> "texts"
-                                        }
-                                    }
-                                    Muted("Not allowed yet: ${what.joinToString(", ")}. If Android won't ask again: App info › Permissions.", 12, Pd.Warn)
-                                    Row {
-                                        TextButton(onClick = activity::askForCallPermissions) { Text("Allow") }
-                                        TextButton(onClick = activity::openAppInfo) { Text("App info") }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    item {
-                        Card {
-                            val files = remember(tick) { Engine.hasFiles(activity) }
-                            Text("Permissions", color = Pd.Text, fontWeight = FontWeight.SemiBold)
-                            Spacer(Modifier.height(6.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Muted(if (files) "All files access: on" else "All files access: off (needed to sync folders)", 13, if (files) Pd.Muted else Pd.Warn)
-                                Spacer(Modifier.weight(1f))
-                                if (!files) TextButton(onClick = activity::askForFiles) { Text("Turn on") }
-                            }
-                            TextButton(onClick = activity::openNotificationSettings) { Text("Notification settings") }
-                        }
-                    }
-                    item {
-                        Card {
-                            Text("PC", color = Pd.Text, fontWeight = FontWeight.SemiBold)
-                            Spacer(Modifier.height(6.dp))
-                            Muted("${pc?.name} · ${pc?.hosts?.joinToString(", ")}")
-                            Muted("Encrypted, home network only; the app talks only to this PC.", 12)
-                            Spacer(Modifier.height(8.dp))
-                            OutlinedButton(onClick = { confirmUnpair = true }) { Text("Unpair", color = Pd.Bad) }
-                        }
-                    }
-                    item { com.athathin.syncdeck.updates.UpdatesSection(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) }
-                    item { Box(Modifier.fillMaxWidth().padding(16.dp)) { Muted("SyncDeck ${BuildConfig.VERSION_NAME}", 12) } }
-                }
-            }
-        }
-    }
-    if (vm.pickingApps) AppsPicker(store) { vm.pickingApps = false }
-    if (confirmUnpair) AlertDialog(
-        onDismissRequest = { confirmUnpair = false },
-        containerColor = Pd.Panel,
-        title = { Text("Unpair from ${pc?.name}?") },
-        text = { Text("Syncing stops. Files stay on the phone and on the PC. To sync again, pair again.") },
-        confirmButton = { TextButton(onClick = { confirmUnpair = false; vm.unpair() }) { Text("Unpair", color = Pd.Bad) } },
-        dismissButton = { TextButton(onClick = { confirmUnpair = false }) { Text("Cancel") } },
     )
 }

@@ -1,5 +1,6 @@
 package com.athathin.syncdeck
 
+import com.athathin.syncdeck.updates.Look
 import com.athathin.syncdeck.updates.UpdateColors
 import com.athathin.syncdeck.updates.Updates
 import com.athathin.syncdeck.updates.UpdatesHost
@@ -41,7 +42,8 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) handle(intent)
-        Updates.init(this, "SyncDeck", UpdateColors(Pd.Background, Pd.Panel, Pd.Line, Pd.Text, Pd.Muted, Pd.Accent))
+        Look.init(this)
+        Updates.init(this, "SyncDeck", selfUpdate = true) { UpdateColors(Pd.Background, Pd.Panel, Pd.Line, Pd.Text, Pd.Muted, Pd.Accent) }
         setContent {
             SyncDeckTheme {
                 UpdatesHost()

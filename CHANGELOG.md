@@ -1,7 +1,16 @@
 # Changelog
 
 What changed in each version of SyncDeck. The newest version is always on the
-[releases page](https://github.com/athathin/SyncDeck-Android/releases/latest), and SyncDeck installs it by itself (Settings › Updates).
+[releases page](https://github.com/athathin/SyncDeck-Android/releases/latest), and SyncDeck installs it by itself (Settings › System).
+
+## 0.2.0 (19 Dec 2026)
+
+New:
+- **Light theme**: Settings › Appearance has Dark, Light and Follow the phone, like the PC apps. The look changes at once.
+- **Settings**, laid out like every Deck app's: SyncDeck's own sections (PC, Notifications & calls, Permissions),
+  then Appearance, System (updates and Uninstall) and Support (donate, GitHub page, report a problem).
+  The pairing screen has a gear too, so Settings can be opened before pairing.
+- **Uninstall** from Settings › System.
 
 ## 0.1.1 (13 Dec 2026)
 
