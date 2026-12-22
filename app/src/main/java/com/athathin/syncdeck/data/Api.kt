@@ -118,6 +118,42 @@ class Api(private val pc: SavedPc, private val onHostsChanged: (List<String>) ->
         text(post("/api/notify/done", json.encodeToString(IdsBody(ids, failed))))
     }
 
+    // ---------- photos ----------
+
+    /** This phone's photos, for the PC's Photos page. */
+    fun photos(list: List<PhonePhoto>) {
+        text(post("/api/photos", json.encodeToString(PhotosBody(list))))
+    }
+
+    /** What the PC's Photos page wants next (the PC holds the answer up to 25 s). */
+    fun photosNext(): PhotoAsks = decode(text(get("/api/photos/next"), longPoll))
+
+    fun photoAnswer(ask: String, bytes: ByteArray) {
+        text(Request.Builder().url("$BASE/api/photos/$ask").put(bytes.toRequestBody(OCTETS)))
+    }
+
+    fun photoAnswer(ask: String, file: File) {
+        text(Request.Builder().url("$BASE/api/photos/$ask").put(file.asRequestBody(OCTETS)))
+    }
+
+    fun photoFailed(ask: String, error: String) {
+        text(post("/api/photos/$ask/failed", json.encodeToString(ErrorAnswer(error))))
+    }
+
+    /** The PC's pictures. */
+    fun pictures(): PcPictureList = decode(text(get("/api/pictures")))
+
+    fun pictureThumb(id: String): ByteArray = call(get("/api/pictures/$id/thumb"), http) { it.body?.bytes() ?: ByteArray(0) }
+
+    fun picture(id: String, target: File, progress: (Long) -> Unit) {
+        fetch(get("/api/pictures/$id/file"), target, progress)
+    }
+
+    /** Into the PC's restore bin. */
+    fun removePicture(id: String) {
+        text(Request.Builder().url("$BASE/api/pictures/$id").delete())
+    }
+
     fun fetchWaiting(id: String, target: File, progress: (Long) -> Unit = {}) {
         fetch(get("/api/outbox/$id"), target, progress)
     }
@@ -328,6 +364,9 @@ private data class ChangeFolder(val direction: String?, val mirrorDeletes: Boole
 
 @Serializable
 private data class ClipBody(val text: String)
+
+@Serializable
+private data class PhotosBody(val photos: List<PhonePhoto>)
 
 @Serializable
 private data class KeyBody(val key: String)

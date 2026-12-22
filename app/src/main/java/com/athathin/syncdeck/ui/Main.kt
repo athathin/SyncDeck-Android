@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LinkOff
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Settings
@@ -104,7 +105,7 @@ fun Main(vm: MainViewModel, activity: MainActivity) {
         containerColor = Pd.Background,
         topBar = {
             TopAppBar(
-                title = { Text(when (vm.page) { Page.Home -> "SyncDeck"; Page.Folders -> "Folders"; Page.Files -> "Sent & received"; Page.Bin -> "Bin" }, fontWeight = FontWeight.SemiBold) },
+                title = { Text(when (vm.page) { Page.Home -> "SyncDeck"; Page.Folders -> "Folders"; Page.Photos -> "Photos"; Page.Files -> "Sent & received"; Page.Bin -> "Bin" }, fontWeight = FontWeight.SemiBold) },
                 actions = {
                     IconButton(onClick = { vm.syncNow() }) { Icon(Icons.Filled.Sync, contentDescription = "Sync now") }
                     IconButton(onClick = { vm.showSettings = true }) { Icon(Icons.Filled.Settings, contentDescription = "Settings") }
@@ -117,6 +118,7 @@ fun Main(vm: MainViewModel, activity: MainActivity) {
                 for ((p, icon, label) in listOf(
                     Triple(Page.Home, Icons.Filled.Home, "Home"),
                     Triple(Page.Folders, Icons.Filled.Folder, "Folders"),
+                    Triple(Page.Photos, Icons.Filled.PhotoLibrary, "Photos"),
                     Triple(Page.Files, Icons.Filled.SwapVert, "Sent"),
                     Triple(Page.Bin, Icons.Filled.Delete, "Bin"),
                 )) {
@@ -129,6 +131,7 @@ fun Main(vm: MainViewModel, activity: MainActivity) {
             when (vm.page) {
                 Page.Home -> HomePage(vm, activity, tick)
                 Page.Folders -> FoldersPage(vm, tick)
+                Page.Photos -> PhotosPage(vm, activity)
                 Page.Files -> FilesPage(vm, activity, tick)
                 Page.Bin -> BinPage(vm, activity, tick)
             }
@@ -161,6 +164,8 @@ fun Main(vm: MainViewModel, activity: MainActivity) {
         )
     }
     vm.editing?.let { DirectionDialog(vm, it) }
+    vm.viewing?.let { PictureViewer(vm, activity, it) }
+    vm.deleting?.let { DeletePictureDialog(vm, it) }
 }
 
 // ---------- pieces ----------

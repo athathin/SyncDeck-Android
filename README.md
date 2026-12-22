@@ -14,7 +14,7 @@
 
 <p align="center"><img src="docs/screenshots/home.png" width="240" alt="Home"> <img src="docs/screenshots/updates.png" width="240" alt="Settings › System"></p>
 
-SyncDeck for Android keeps folders the same on the phone and your PC over your home Wi-Fi, backs up the camera, sends files and the clipboard both ways, and shows the phone's notifications and calls on the PC. It talks only to your own PC, encrypted.
+SyncDeck for Android keeps folders the same on the phone and your PC over your home Wi-Fi, backs up the camera, shows each one's photos on the other, sends files and the clipboard both ways, and shows the phone's notifications and calls on the PC. It talks only to your own PC, encrypted.
 
 ## Show, Don't Tell
 
@@ -27,6 +27,8 @@ SyncDeck for Android keeps folders the same on the phone and your PC over your h
 
 - **Folder sync** both ways or one way, with a 30-day bin of what was replaced or removed.
 - **Camera backup** of new photos and videos.
+- **Photos** both ways: the PC's Pictures folder on the phone, and the phone's photos and videos on the PC, to open, copy, save,
+  share or delete.
 - **Send** files from the share menu, and the **clipboard** (text) both ways.
 - **Notifications on the PC**, with reply and dismiss there.
 - **Calls on the PC**: answer or decline from the PC, start calls from it.
@@ -64,7 +66,7 @@ SyncDeck for Android is one of the Deck apps: small Windows (and Android) apps t
 | <img src="https://raw.githubusercontent.com/athathin/ChatDeck/main/docs/icon.png" width="32" alt=""> | [ChatDeck](https://github.com/athathin/ChatDeck) | Offline AI chat on your own PC (Ollama), with a Code mode and a memory. |
 | <img src="https://raw.githubusercontent.com/athathin/CleanDeck/main/docs/icon.png" width="32" alt=""> | [CleanDeck](https://github.com/athathin/CleanDeck) | Uninstaller that also removes the leftovers, with a backup of everything it removes. |
 | <img src="https://raw.githubusercontent.com/athathin/DiskDeck/main/docs/icon.png" width="32" alt=""> | [DiskDeck](https://github.com/athathin/DiskDeck) | Shows what fills your drives as a map of blocks, with clean-up and duplicates. |
-| <img src="https://raw.githubusercontent.com/athathin/GameDeck/main/GameDeck/Assets/icon.png" width="32" alt=""> | [GameDeck](https://github.com/athathin/GameDeck) | Every PC game launcher in one library, with a controller-driven Big Picture mode. |
+| <img src="https://raw.githubusercontent.com/athathin/GameDeck/main/GameDeck/Assets/icon.png" width="32" alt=""> | [GameDeck](https://github.com/athathin/GameDeck) · [for Android](https://github.com/athathin/GameDeck-Android) | Every PC game launcher in one library, with a controller-driven Big Picture mode. |
 | <img src="https://raw.githubusercontent.com/athathin/MusicDeck/main/docs/icon.png" width="32" alt=""> | [MusicDeck](https://github.com/athathin/MusicDeck) · [for Android](https://github.com/athathin/MusicDeck-Android) | Music player for your own files, plus streaming from YouTube, SoundCloud and Bandcamp. |
 | <img src="https://raw.githubusercontent.com/athathin/NetDeck/main/docs/icon.png" width="32" alt=""> | [NetDeck](https://github.com/athathin/NetDeck) | The devices on your network, watched from the tray, with alerts, health and tools. |
 | <img src="https://raw.githubusercontent.com/athathin/PackDeck/main/docs/icon.png" width="32" alt=""> | [PackDeck](https://github.com/athathin/PackDeck) | Archive tool on 7-Zip: open, extract and create .zip, .7z, .rar and more from the right-click menu. |

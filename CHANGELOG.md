@@ -3,6 +3,13 @@
 What changed in each version of SyncDeck. The newest version is always on the
 [releases page](https://github.com/athathin/SyncDeck-Android/releases/latest), and SyncDeck installs it by itself (Settings › System).
 
+## 0.3.0 (22 Dec 2026)
+
+New:
+- Photos: the pictures and videos on the PC. Tap to open; the ⋮ menu has Open with, Copy, Save as, Share and Delete. Needs
+  SyncDeck 0.4.0 on the PC.
+- This phone's photos show up on the PC's new Photos page (Settings › PC › Photos turns it off).
+
 ## 0.2.2 (22 Dec 2026)
 
 Changed:

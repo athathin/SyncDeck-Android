@@ -38,6 +38,8 @@ class MainActivity : FragmentActivity() {
         if (uris.isNotEmpty()) vm.sendFiles(uris)
     }
 
+    private val pickPlace = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result -> result.data?.data?.let(vm::saveTo) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -134,6 +136,33 @@ class MainActivity : FragmentActivity() {
 
     fun open(file: java.io.File) {
         runCatching { startActivity(Notes.viewIntent(this, file)) }.onFailure { vm.message = "No app here opens ${file.name}." }
+    }
+
+    // ---------- a picture from the PC ----------
+
+    private fun uriOf(file: java.io.File) = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.files", file)
+
+    private fun typeOf(file: java.io.File) = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase()) ?: "*/*"
+
+    fun openWith(file: java.io.File) = startActivity(Intent.createChooser(Notes.viewIntent(this, file), "Open with"))
+
+    fun copy(file: java.io.File) {
+        getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newUri(contentResolver, file.name, uriOf(file)))
+        vm.message = "${file.name} is copied: paste it in a message or a note."
+    }
+
+    fun share(file: java.io.File) {
+        val uri = uriOf(file)
+        val send = Intent(Intent.ACTION_SEND).setType(typeOf(file)).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        send.clipData = android.content.ClipData.newUri(contentResolver, file.name, uri)   // (the share sheet shows the picture)
+        startActivity(Intent.createChooser(send, null))
+    }
+
+    /** Android's own "where to, and what name" page; the file is written once it's answered. */
+    fun saveAs(file: java.io.File) {
+        vm.saving = file
+        val ask = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(typeOf(file)).putExtra(Intent.EXTRA_TITLE, file.name)
+        runCatching { pickPlace.launch(ask) }.onFailure { vm.message = "This phone has no page to choose a place." }
     }
 
     /** Play services' QR scanner: no camera permission needed, it runs in Play services. */

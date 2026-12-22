@@ -86,8 +86,12 @@ class LinkService : Service() {
         for (c in state.commands) {
             if (c.id !in performed) {
                 // a notification gone already counts as done; a call that couldn't start is said to have failed
-                val ok = if (c.kind == PcCommand.DIAL) Calls.dial(this, c.text.orEmpty()) else listener?.perform(c) ?: false
-                if (!ok && c.isCall) failed += c.id
+                val ok = when (c.kind) {
+                    PcCommand.DIAL -> Calls.dial(this, c.text.orEmpty())
+                    PcCommand.PHOTOS -> PhotoSession.start(this, scope, api)
+                    else -> listener?.perform(c) ?: false
+                }
+                if (!ok && (c.isCall || c.kind == PcCommand.PHOTOS)) failed += c.id
                 performed += c.id
                 while (performed.size > 200) performed.remove(performed.first())
             }

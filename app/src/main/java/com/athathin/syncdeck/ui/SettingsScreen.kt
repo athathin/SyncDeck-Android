@@ -56,6 +56,10 @@ private fun PcPage(vm: MainViewModel, tick: Long) {
         Kit.Note("To send this phone's clipboard to the PC: the \"Send clipboard\" button, the notification's button, or add the \"Send clipboard to PC\" tile to Quick Settings.")
     }
 
+    Kit.Heading("Photos")
+    Kit.SwitchCard("Show this phone's photos on the PC", "The Photos page of SyncDeck on the PC shows this phone's photos and videos, and can open, save, share or delete them (deleted ones wait in this app's bin for 30 days). Needs \"Stay connected\".",
+                   remember(tick) { store.photosOnPc }) { store.photosOnPc = it }
+
     Kit.Heading("Paired PC")
     Kit.Card {
         Kit.Title(pc?.name ?: "")

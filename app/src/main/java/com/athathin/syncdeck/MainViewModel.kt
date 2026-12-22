@@ -13,6 +13,7 @@ import com.athathin.syncdeck.data.FolderView
 import com.athathin.syncdeck.data.FoundPc
 import com.athathin.syncdeck.data.PairingLink
 import com.athathin.syncdeck.data.PcException
+import com.athathin.syncdeck.data.PcPicture
 import com.athathin.syncdeck.data.PhoneBin
 import com.athathin.syncdeck.data.SavedPc
 import com.athathin.syncdeck.data.Store
@@ -26,7 +27,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class Page { Home, Folders, Files, Bin }
+enum class Page { Home, Folders, Photos, Files, Bin }
 
 /** The screens' state: pairing, the page shown, dialogs, and a quick look at the PC while the app is open. */
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -41,6 +42,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var pickingNew by mutableStateOf(false)
     var editing by mutableStateOf<FolderView?>(null)
     var pickingApps by mutableStateOf(false)
+
+    val pictures = PcPictures(app)
+    /** The PC picture shown over the whole screen, and the one asked about before deleting. */
+    var viewing by mutableStateOf<PcPicture?>(null)
+    var deleting by mutableStateOf<PcPicture?>(null)
+    /** The file "Save as…" is choosing a place for. */
+    var saving: File? = null
+
+    init {
+        viewModelScope.launch(Dispatchers.IO) { pictures.purge() }
+    }
 
     var pairBusy by mutableStateOf(false)
     var pairError by mutableStateOf<String?>(null)
@@ -175,6 +187,43 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (on) LinkService.startIfWanted(getApplication()) else LinkService.stop(getApplication())
     }
 
+    // ---------- the PC's pictures ----------
+
+    /** Photos open here; videos in the phone's player. */
+    fun openPicture(p: PcPicture, activity: MainActivity) {
+        if (p.v) withPicture(p) { activity.open(it) } else viewing = p
+    }
+
+    /** Fetches the whole file, then hands it to [run]; says so when it can't. */
+    fun withPicture(p: PcPicture, run: (File) -> Unit) {
+        viewModelScope.launch {
+            try { run(pictures.file(p)) } catch (e: IOException) { message = "${p.name}: ${e.message}" }
+        }
+    }
+
+    fun deletePicture(p: PcPicture) {
+        viewModelScope.launch {
+            message = try {
+                pictures.delete(p)
+                "${p.name} is in the PC's restore bin."
+            } catch (e: IOException) { "${p.name}: ${e.message}" }
+        }
+    }
+
+    fun saveTo(uri: android.net.Uri) {
+        val file = saving ?: return
+        saving = null
+        viewModelScope.launch {
+            message = try {
+                withContext(Dispatchers.IO) {
+                    val out = getApplication<Application>().contentResolver.openOutputStream(uri, "wt") ?: throw IOException("that place can't be written")
+                    out.use { o -> file.inputStream().use { it.copyTo(o, 1 shl 16) } }
+                }
+                "${file.name} is saved."
+            } catch (e: Exception) { "Couldn't save ${file.name}: ${e.message}" }
+        }
+    }
+
     // ---------- pairing ----------
 
     fun pairWithLink(text: String?) {
@@ -237,6 +286,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             LinkService.stop(getApplication())
             Work.stopWatchingCamera(getApplication())
             store.forgetPc()
+            pictures.forget()
             showSettings = false
             page = Page.Home
         }

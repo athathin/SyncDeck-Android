@@ -117,6 +117,11 @@ class Store private constructor(context: Context) {
         get() = prefs.getBoolean("callAlerts", false)
         set(value) = prefs.edit().putBoolean("callAlerts", value).apply().also { touch() }
 
+    /** The PC's Photos page may show this phone's photos (and fetch or remove them). */
+    var photosOnPc: Boolean
+        get() = prefs.getBoolean("photosOnPc", true)
+        set(value) = prefs.edit().putBoolean("photosOnPc", value).apply().also { touch() }
+
     /** What the contacts sent to the PC last looked like, and when (they're sent again when they change, or daily). */
     var contactsSent: String?
         get() = prefs.getString("contactsSent", null)

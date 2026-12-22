@@ -106,8 +106,30 @@ data class PcCommand(val id: String, val kind: String, val key: String, val acti
         const val DECLINE = "decline"
         const val TEXT = "text"
         const val DIAL = "dial"
+        const val PHOTOS = "photos"
     }
 }
+
+/** A photo or video on this phone as the PC lists it: size, last change and when taken (Unix ms), a video's length (ms). */
+@Serializable
+data class PhonePhoto(val id: String, val name: String, val s: Long, val m: Long, val t: Long, val v: Boolean, val d: Long = 0)
+
+/** What the PC's Photos page wants: "thumb", "full" or "delete" of [photo]. */
+@Serializable
+data class PhotoAsk(val id: String, val kind: String, val photo: String)
+
+@Serializable
+data class PhotoAsks(val go: Boolean = false, val asks: List<PhotoAsk> = emptyList())
+
+/** A picture or video on the PC. */
+@Serializable
+data class PcPicture(val id: String, val name: String, val s: Long = 0, val m: Long = 0, val v: Boolean = false) {
+    /** Changes when the picture is edited. */
+    val key get() = "$id-$m"
+}
+
+@Serializable
+data class PcPictureList(val folder: String = "", val cloud: Int = 0, val items: List<PcPicture> = emptyList())
 
 /** A button of a notification: its place among the notification's actions, its label, whether it takes a typed reply. */
 @Serializable
