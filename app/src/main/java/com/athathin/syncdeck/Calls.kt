@@ -53,7 +53,8 @@ object Calls {
 
     @Suppress("DEPRECATION")
     fun person(n: Notification): Person? =
-        if (Build.VERSION.SDK_INT >= 33) n.extras.getParcelable(EXTRA_CALL_PERSON, Person::class.java)
+        if (Build.VERSION.SDK_INT < 28) null   // (Android 8 has no Person)
+        else if (Build.VERSION.SDK_INT >= 33) n.extras.getParcelable(EXTRA_CALL_PERSON, Person::class.java)
         else n.extras.getParcelable(EXTRA_CALL_PERSON)
 
     /** The caller's number: from the call's person ("tel:"), their contact (when they have one number), or a title that is one. */

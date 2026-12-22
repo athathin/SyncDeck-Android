@@ -305,7 +305,7 @@ class MirrorListener : NotificationListenerService() {
 
         /** Asks Android to connect the listener again (after access was given, or when it was dropped). */
         fun rebind(context: Context) {
-            if (Build.VERSION.SDK_INT >= 24 && hasAccess(context))
+            if (hasAccess(context))
                 runCatching { requestRebind(ComponentName(context, MirrorListener::class.java)) }
         }
     }

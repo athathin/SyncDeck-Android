@@ -30,7 +30,6 @@ import java.util.concurrent.TimeUnit
 /** The background work: a sync every 15 minutes, one soon after a photo is taken, and sending shared files. */
 object Work {
     private const val PERIODIC = "sync-periodic"
-    private const val NOW = "sync-now"
     private const val CAMERA = "camera-watch"
     private const val SEND = "send"
 
@@ -41,11 +40,6 @@ object Work {
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP,
             PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES).setConstraints(network).build())
         if (Store.get(context).cameraFolder != null) watchCamera(context)
-    }
-
-    fun syncSoon(context: Context) {
-        WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.REPLACE,
-            OneTimeWorkRequestBuilder<SyncWorker>().setConstraints(network).build())
     }
 
     /** Wakes when a photo or video is added (MediaStore), then syncs the camera folder. Set again after each run. */

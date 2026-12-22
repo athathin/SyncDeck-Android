@@ -24,7 +24,6 @@ object Pd {
     val Good get() = Look.pick(Color(0xFF3DD68C), Color(0xFF16935A))
     val Warn get() = Look.pick(Color(0xFFF5A524), Color(0xFFB86E00))
     val Bad get() = Look.pick(Color(0xFFFF6B6B), Color(0xFFC9343A))
-    val Warm get() = Look.pick(Color(0xFFFFD36E), Color(0xFFB07A00))
     val Gradient = Brush.linearGradient(listOf(Color(0xFF4FA3FF), Color(0xFF1E5FD6)))
 }
 
