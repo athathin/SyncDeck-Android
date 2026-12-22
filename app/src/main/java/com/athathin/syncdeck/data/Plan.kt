@@ -103,6 +103,13 @@ object Planner {
         return steps
     }
 
+    /** The steps that aren't about files in a folder one side couldn't read ([unread]): those files are unknown, not removed. */
+    fun known(steps: List<Step>, unread: Collection<String>): List<Step> {
+        if (unread.isEmpty()) return steps
+        val under = unread.map { Names.key(it) + "/" }
+        return steps.filter { step -> Names.key(step.path).let { p -> under.none { p.startsWith(it) } } }
+    }
+
     private fun localChanged(l: Side?, b: Base?) = when {
         b == null -> l != null
         l == null -> true

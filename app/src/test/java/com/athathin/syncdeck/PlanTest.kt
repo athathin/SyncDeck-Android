@@ -23,6 +23,14 @@ class PlanTest {
         Planner.plan(dir, mirror, local, remote, base.associateBy { Names.key(it.p) })
 
     @Test
+    fun filesInAFolderThatCannotBeReadAreLeftAlone() {
+        val steps = plan(Direction.BOTH, listOf(s("Docs/a"), s("Docs2/b")), emptyList(), listOf(b("Docs/a"), b("Docs2/b")))
+        assertEquals(2, steps.size)
+        assertEquals(listOf("Docs2/b"), Planner.known(steps, listOf("docs")).map { it.path })
+        assertEquals(steps, Planner.known(steps, emptyList()))
+    }
+
+    @Test
     fun newFilesGoToTheOtherSide() {
         val steps = plan(Direction.BOTH, listOf(s("phone.jpg")), listOf(s("pc.txt")))
         assertEquals(2, steps.size)

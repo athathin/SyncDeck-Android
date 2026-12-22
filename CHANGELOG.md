@@ -3,6 +3,14 @@
 What changed in each version of SyncDeck. The newest version is always on the
 [releases page](https://github.com/athathin/SyncDeck-Android/releases/latest), and SyncDeck installs it by itself (Settings › System).
 
+## 0.2.1 (22 Dec 2026)
+
+Fixed:
+- A synced folder that is gone from the phone (renamed, SD card out), or that can't be read, is no longer taken for an emptied
+  one, which removed its files on the PC too. Nothing is removed any more, and SyncDeck says what's wrong.
+- Picking another PC folder for a synced folder no longer removes the phone's files: the two are compared afresh.
+- One folder that can't be synced no longer keeps the others from syncing.
+
 ## 0.2.0 (19 Dec 2026)
 
 New:

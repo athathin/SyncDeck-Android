@@ -145,7 +145,14 @@ data class Contact(val name: String, val numbers: List<ContactNumber>)
 data class Entry(val p: String, val s: Long, val m: Long)
 
 @Serializable
-data class Listing(val rev: String = "", val entries: List<Entry> = emptyList())
+data class Listing(
+    val rev: String = "",
+    val entries: List<Entry> = emptyList(),
+    /** The PC folder listed (an older SyncDeck on the PC doesn't say). */
+    val path: String = "",
+    /** Folders the PC couldn't read: their files are unknown, not gone. */
+    val unread: List<String> = emptyList(),
+)
 
 @Serializable
 data class PutAnswer(val s: Long, val m: Long)

@@ -15,11 +15,12 @@ class Syncer(private val context: Context, private val api: Api, private val sto
     private val bin = PhoneBin.get(context)
     private val scan = ArrayList<String>()
 
-    /** Every file under [root] (skipping the same bookkeeping files as the PC), with paths like "a/b.jpg". */
-    fun listLocal(root: File): List<Side> {
+    /** Every file under [root] (skipping the same bookkeeping files as the PC), with paths like "a/b.jpg". Folders that
+     *  couldn't be read go in [unread] ("" for the root): their files are unknown, not gone. */
+    fun listLocal(root: File, unread: MutableList<String>): List<Side> {
         val out = ArrayList<Side>()
         fun walk(dir: File, rel: String) {
-            val items = dir.listFiles() ?: return
+            val items = dir.listFiles() ?: run { unread += rel; return }
             for (f in items) {
                 val path = if (rel.isEmpty()) f.name else "$rel/${f.name}"
                 if (f.isDirectory) {
@@ -38,13 +39,30 @@ class Syncer(private val context: Context, private val api: Api, private val sto
         val skipped = ArrayList<String>()
         var stopped: String? = null
 
-        if (!root.isDirectory && !root.mkdirs())
-            return finish(folder, FolderStatus(System.currentTimeMillis(), SyncReport(errors = 1, error = "The phone folder ${root.path} isn't there and couldn't be made.")))
+        fun failed(why: String?) = finish(folder, FolderStatus(System.currentTimeMillis(), SyncReport(errors = 1, error = why)))
 
-        val remote = api.list(folder.id)
-        val local = listLocal(root)
+        val remote = try {
+            api.list(folder.id)
+        } catch (e: PcException) {
+            return failed(e.message)   // this folder can't be synced now; the others still can
+        }
+        // the PC's side is another folder now: what the old one held says nothing about it
+        store.meet(folder.id, remote.path.ifEmpty { folder.pcPath })
         val base = store.base(folder.id)
-        val steps = Planner.plan(folder.direction, folder.mirrorDeletes, local, remote.entries.map { Side(it.p, it.s, it.m) }, base)
+
+        if (!root.isDirectory) {
+            // a folder that was synced and is gone (renamed, SD card out) isn't made again: empty, it would look like every file
+            // in it was removed, and the PC's would go too
+            val removes = folder.direction == Direction.BOTH || (folder.direction == Direction.TO_PC && folder.mirrorDeletes)
+            if (removes && base.isNotEmpty())
+                return failed("The phone folder ${root.path} isn't there (was it renamed, or is the SD card out?).")
+            if (!root.mkdirs()) return failed("The phone folder ${root.path} isn't there and couldn't be made.")
+        }
+        val unread = remote.unread.toMutableList()
+        val local = listLocal(root, unread)
+        if ("" in unread) return failed("The phone folder ${root.path} couldn't be read.")
+        val steps = Planner.known(
+            Planner.plan(folder.direction, folder.mirrorDeletes, local, remote.entries.map { Side(it.p, it.s, it.m) }, base), unread)
         val work = steps.count { it !is Step.Remember && it !is Step.Forget }
         var done = 0
 

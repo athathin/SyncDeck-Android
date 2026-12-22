@@ -200,6 +200,16 @@ class Store private constructor(context: Context) {
         temp.renameTo(file)
     }
 
+    /** Notes which PC folder [folder] is synced with; when it's another one than last time, they meet afresh. */
+    fun meet(folder: String, pcPath: String) {
+        if (pcPath.isEmpty()) return
+        val key = "pcPath-$folder"
+        val before = prefs.getString(key, null)
+        if (before == pcPath) return
+        if (before != null) forgetBase(folder)
+        prefs.edit().putString(key, pcPath).commit()
+    }
+
     fun forgetBase(folder: String) {
         File(baseDir, "$folder.json").delete()
         syncedRevs = syncedRevs - folder
