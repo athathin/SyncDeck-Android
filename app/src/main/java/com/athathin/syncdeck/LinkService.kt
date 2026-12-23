@@ -115,6 +115,7 @@ class LinkService : Service() {
             if (!onHomeNetwork(this)) {
                 say("Waiting for Wi-Fi")
                 rev = null
+                backoff = 5_000L
                 withTimeoutOrNull(60_000L) { wake.receive() }   // a hotspot starting isn't a network change: look again each minute
                 continue
             }
@@ -144,18 +145,23 @@ class LinkService : Service() {
                 say("Can't reach the PC")
                 rev = null
                 withTimeoutOrNull(backoff) { wake.receive() }
-                backoff = (backoff * 2).coerceAtMost(5 * 60_000L)
+                // (nothing tells when a PC joins the phone's own hotspot, so there it's looked for each minute)
+                backoff = (backoff * 2).coerceAtMost(if (onWifi(this)) 5 * 60_000L else 60_000L)
             }
         }
         stopSelf()
     }
 
     companion object {
+        private fun onWifi(context: Context): Boolean {
+            val cm = context.getSystemService(ConnectivityManager::class.java)
+            val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+            return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+        }
+
         /** On Wi-Fi or Ethernet, or sharing this phone's hotspot (the PC may be on it): a home network the PC can be on. */
         fun onHomeNetwork(context: Context): Boolean {
-            val cm = context.getSystemService(ConnectivityManager::class.java)
-            val caps = cm.getNetworkCapabilities(cm.activeNetwork)
-            if (caps != null && (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))) return true
+            if (onWifi(context)) return true
             return runCatching {
                 java.net.NetworkInterface.getNetworkInterfaces().toList().any { nic ->
                     nic.isUp && !nic.isLoopback && !nic.name.startsWith("rmnet") && !nic.name.startsWith("ccmni") &&

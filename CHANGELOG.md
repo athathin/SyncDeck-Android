@@ -3,6 +3,15 @@
 What changed in each version of SyncDeck. The newest version is always on the
 [releases page](https://github.com/athathin/SyncDeck-Android/releases/latest), and SyncDeck installs it by itself (Settings › System).
 
+## 0.3.1 (23 Dec 2026)
+
+Changed:
+- Pairing directions name the PC's Settings › Phone, where pairing is now.
+
+Fixed:
+- When the PC's address changes, the phone finds it again by itself, also when the PC is on this phone's own hotspot. Before, it had
+  to be paired again.
+
 ## 0.3.0 (22 Dec 2026)
 
 New:

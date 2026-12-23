@@ -229,7 +229,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun pairWithLink(text: String?) {
         val link = PairingLink.parse(text)
         if (link == null) {
-            pairError = "That isn't a SyncDeck pairing code. On the PC, open SyncDeck › Phones › Pair a phone, and scan the code it shows."
+            pairError = "That isn't a SyncDeck pairing code. On the PC, open SyncDeck › Settings › Phone › Pair a phone, and scan the code it shows."
             return
         }
         paired { Api.pair(link, deviceName) }

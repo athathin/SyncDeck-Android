@@ -69,7 +69,7 @@ fun PairScreen(vm: MainViewModel, onScan: () -> Unit) {
         Text("Connect to your PC", fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = Pd.Text)
         Spacer(Modifier.height(10.dp))
         Text(
-            "Folders kept in step with your PC, files and text sent both ways, all over your home Wi-Fi. On the PC, open SyncDeck › Phones › Pair a phone. " +
+            "Folders kept in step with your PC, files and text sent both ways, all over your home Wi-Fi. On the PC, open SyncDeck › Settings › Phone › Pair a phone. " +
                 "The phone must be on the same Wi-Fi as the PC.",
             color = Pd.Muted, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 420.dp),
         )

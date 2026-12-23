@@ -6,6 +6,7 @@ import java.io.InputStream
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
+import java.net.NetworkInterface
 import java.net.SocketTimeoutException
 import java.net.URLEncoder
 import java.time.Duration
@@ -24,7 +25,7 @@ import okio.source
 
 /**
  * Talking to SyncDeck on the paired PC. Every call goes over TLS to the pinned certificate with the phone's token. When the
- * address that worked last doesn't answer, the PC's other addresses are tried, then the network is asked where it is.
+ * address that worked last doesn't answer, the network is asked where the PC is, then its other known addresses are tried.
  * All calls block: run them off the main thread.
  */
 class Api(private val pc: SavedPc, private val onHostsChanged: (List<String>) -> Unit = {}) {
@@ -209,22 +210,22 @@ class Api(private val pc: SavedPc, private val onHostsChanged: (List<String>) ->
             return send(client, first, request, read)
         } catch (e: IOException) {
             if (e is NotPairedException || e is PcException) throw e
-            for (other in hosts.drop(1)) {
+            // asking first: an old address of a network that's gone takes seconds to give up on
+            val found = discover(pc.port, timeoutMs = 1200, wanted = pc.fingerprint).firstOrNull { it.info.fingerprint == pc.fingerprint }?.host
+            if (found != null && found != first) return send(client, found, request, read).also { remember(found) }
+            for (other in hosts.filter { it != first }) {
                 try {
                     return send(client, other, request, read).also { remember(other) }
                 } catch (e2: IOException) {
                     if (e2 is NotPairedException || e2 is PcException) throw e2
                 }
             }
-            val found = discover(pc.port, timeoutMs = 1200).firstOrNull { it.info.fingerprint == pc.fingerprint }?.host
-                ?: throw UnreachableException()
-            if (found == first) throw UnreachableException()
-            return send(client, found, request, read).also { remember(found) }
+            throw UnreachableException()
         }
     }
 
     private fun remember(host: String) {
-        hosts = listOf(host) + hosts.filter { it != host }
+        hosts = (listOf(host) + hosts.filter { it != host }).take(MAX_HOSTS)
         onHostsChanged(hosts)
     }
 
@@ -261,6 +262,9 @@ class Api(private val pc: SavedPc, private val onHostsChanged: (List<String>) ->
         private val OCTETS = "application/octet-stream".toMediaType()
         /** Requests are built against this placeholder; [send] puts the PC's address in. */
         private const val BASE = "https://pc"
+
+        /** Addresses kept for the PC: a hotspot gives it a new one each time, old ones mustn't pile up. */
+        private const val MAX_HOSTS = 4
 
         fun enc(s: String): String = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 
@@ -319,21 +323,23 @@ class Api(private val pc: SavedPc, private val onHostsChanged: (List<String>) ->
 
         /**
          * "Where is SyncDeck?": a broadcast on the home network; every SyncDeck answers with its info. The address is only a hint:
-         * connections are still checked against the pinned certificate. Blocking.
+         * connections are still checked against the pinned certificate. Stops early once the PC with the fingerprint [wanted]
+         * answered. Blocking.
          */
-        fun discover(port: Int = DEFAULT_PORT, timeoutMs: Int = 1500): List<FoundPc> {
+        fun discover(port: Int = DEFAULT_PORT, timeoutMs: Int = 1500, wanted: String? = null): List<FoundPc> {
             val found = linkedMapOf<String, FoundPc>()
             try {
                 DatagramSocket().use { socket ->
                     socket.broadcast = true
                     socket.soTimeout = 300
                     val message = "SyncDeck-Discover-1".toByteArray()
+                    val everywhere = broadcasts()
                     val deadline = System.currentTimeMillis() + timeoutMs
                     var nextSend = 0L
                     val buffer = ByteArray(2048)
                     while (System.currentTimeMillis() < deadline) {
                         if (System.currentTimeMillis() >= nextSend) {
-                            runCatching { socket.send(DatagramPacket(message, message.size, InetAddress.getByName("255.255.255.255"), port)) }
+                            for (to in everywhere) runCatching { socket.send(DatagramPacket(message, message.size, to, port)) }
                             nextSend = System.currentTimeMillis() + 500
                         }
                         try {
@@ -341,7 +347,10 @@ class Api(private val pc: SavedPc, private val onHostsChanged: (List<String>) ->
                             socket.receive(packet)
                             val info = runCatching { json.decodeFromString<PcInfo>(String(packet.data, 0, packet.length)) }.getOrNull()
                             val host = packet.address.hostAddress
-                            if (info?.app == "SyncDeck" && host != null) found[info.fingerprint ?: host] = FoundPc(host, info)
+                            if (info?.app == "SyncDeck" && host != null) {
+                                found[info.fingerprint ?: host] = FoundPc(host, info)
+                                if (wanted != null && info.fingerprint == wanted) break
+                            }
                         } catch (_: SocketTimeoutException) {
                         }
                     }
@@ -349,6 +358,18 @@ class Api(private val pc: SavedPc, private val onHostsChanged: (List<String>) ->
             } catch (_: IOException) {
             }
             return found.values.toList()
+        }
+
+        /**
+         * Where to ask: the broadcast address of every local network the phone is on. 255.255.255.255 alone isn't enough: with the
+         * phone's own hotspot on, Android sends it out over mobile data, and the PC on the hotspot never hears it.
+         */
+        private fun broadcasts(): List<InetAddress> {
+            val local = runCatching {
+                NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }
+                    .flatMap { nic -> nic.interfaceAddresses.mapNotNull { it.broadcast } }
+            }.getOrDefault(emptyList())
+            return (local + InetAddress.getByName("255.255.255.255")).distinct()
         }
     }
 }
