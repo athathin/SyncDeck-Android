@@ -119,6 +119,12 @@ class MainActivity : FragmentActivity() {
             .onFailure { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
     }
 
+    /** Android's "Display over other apps", without which nothing pressed on the PC can open an app here. */
+    fun askToOpenApps() {
+        runCatching { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }
+            .onFailure { openAppInfo() }
+    }
+
     /** Asks for what calls on the PC need (Android asks once per permission; later, App info › Permissions). */
     fun askForCallPermissions() {
         val missing = Calls.missing(this)

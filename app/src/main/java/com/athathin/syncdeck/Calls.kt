@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.CallLog
 import android.provider.ContactsContract
 import android.service.notification.StatusBarNotification
 import android.telecom.TelecomManager
@@ -17,6 +18,7 @@ import android.telephony.SmsManager
 import com.athathin.syncdeck.data.Api
 import com.athathin.syncdeck.data.Contact
 import com.athathin.syncdeck.data.ContactNumber
+import com.athathin.syncdeck.data.PastCall
 import com.athathin.syncdeck.data.Store
 
 /**
@@ -29,27 +31,54 @@ object Calls {
     private const val EXTRA_CALL_PERSON = "android.callPerson"
     private const val EXTRA_ANSWER_INTENT = "android.answerIntent"
     private const val EXTRA_DECLINE_INTENT = "android.declineIntent"
+    private const val EXTRA_HANG_UP_INTENT = "android.hangUpIntent"
+    private const val MISSED = "missed_call"                        // Notification.CATEGORY_MISSED_CALL (Android 12)
+    private const val MISSED_MS = 15_000L
     private const val CALL_TYPE_INCOMING = 1
+    private const val CALL_TYPE_ONGOING = 2
 
-    /** The permissions "Calls on the PC" asks for (answering, calling, contacts by name, declining with a text). */
+    /** The permissions "Calls on the PC" asks for (answering, calling, contacts by name, declining with a text, the last calls). */
     val permissions = arrayOf(Manifest.permission.ANSWER_PHONE_CALLS, Manifest.permission.CALL_PHONE,
-                              Manifest.permission.READ_CONTACTS, Manifest.permission.SEND_SMS)
+                              Manifest.permission.READ_CONTACTS, Manifest.permission.SEND_SMS, Manifest.permission.READ_CALL_LOG)
 
     fun has(context: Context, permission: String) = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
     fun missing(context: Context): List<String> = permissions.filter { !has(context, it) }
 
-    /** A call ringing right now (not one in progress, not a missed call). */
-    fun isRinging(sbn: StatusBarNotification): Boolean {
-        val n = sbn.notification
-        if (n.category != Notification.CATEGORY_CALL) return false
-        val type = n.extras.getInt(EXTRA_CALL_TYPE, 0)
-        if (type != 0) return type == CALL_TYPE_INCOMING
-        // apps without Android 12's call style: a ringing call is the one that takes over the screen
-        return n.fullScreenIntent != null
+    enum class Kind { RINGING, ONGOING, OTHER }
+
+    /**
+     * What a notification says about a call, null when it isn't about one. Android 12's call type counts even without the call
+     * category: while its full-screen page is up, Google's phone app rings with a quiet notification that leaves the category out.
+     */
+    fun kind(category: String?, type: Int, fullScreen: Boolean, ongoing: Boolean): Kind? = when {
+        type == CALL_TYPE_INCOMING -> Kind.RINGING
+        type == CALL_TYPE_ONGOING -> Kind.ONGOING
+        type != 0 -> Kind.OTHER   // being screened
+        category != Notification.CATEGORY_CALL -> null
+        // apps without the call style: a ringing call is the one that takes over the screen
+        fullScreen -> Kind.RINGING
+        ongoing -> Kind.ONGOING
+        else -> Kind.OTHER
     }
 
-    fun isCall(sbn: StatusBarNotification) = sbn.notification.category == Notification.CATEGORY_CALL
+    fun kind(sbn: StatusBarNotification): Kind? = sbn.notification.let {
+        kind(it.category, it.extras.getInt(EXTRA_CALL_TYPE, 0), it.fullScreenIntent != null, it.flags and Notification.FLAG_ONGOING_EVENT != 0)
+    }
+
+    /**
+     * Is this the note about a call nobody took? Its category says so ([MISSED]), but not every phone app sets one: then it is
+     * what the phone app says right after a call stopped ringing. [quiet]: for how long it has, null when none rang.
+     */
+    fun missed(category: String?, fromPhoneApp: Boolean, quiet: Long?): Boolean =
+        category == MISSED || fromPhoneApp && quiet != null && quiet < MISSED_MS
+
+    fun isPhoneApp(context: Context, app: String): Boolean =
+        app == "com.android.server.telecom" || app == context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage
+
+    /** Since when people have been talking (Unix ms): the time the call's notification counts from; -1 when it doesn't count. */
+    fun since(n: Notification): Long =
+        if (n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER) && n.`when` in 1..System.currentTimeMillis()) n.`when` else -1
 
     @Suppress("DEPRECATION")
     fun person(n: Notification): Person? =
@@ -59,7 +88,7 @@ object Calls {
 
     /** The caller's number: from the call's person ("tel:"), their contact (when they have one number), or a title that is one. */
     fun number(context: Context, n: Notification, title: String?): String? {
-        val uri = person(n)?.uri
+        val uri = if (Build.VERSION.SDK_INT >= 28) person(n)?.uri else null
         if (uri != null) {
             if (uri.startsWith("tel:")) return Uri.decode(uri.removePrefix("tel:")).takeIf { it.isNotBlank() }
             if (uri.startsWith("content:") && has(context, Manifest.permission.READ_CONTACTS)) {
@@ -114,11 +143,12 @@ object Calls {
         return runCatching { telecom(context).acceptRingingCall() }.isSuccess
     }
 
+    /** Declines the ringing call [sbn] is about, or hangs up the one in progress. */
     @Suppress("DEPRECATION")
     @SuppressLint("MissingPermission")
     fun decline(context: Context, sbn: StatusBarNotification?, send: (PendingIntent) -> Unit): Boolean {
         val n = sbn?.notification
-        val intent = n?.let { pending(it, EXTRA_DECLINE_INTENT) ?: button(it, DECLINE_WORDS) }
+        val intent = n?.let { pending(it, EXTRA_DECLINE_INTENT) ?: pending(it, EXTRA_HANG_UP_INTENT) ?: button(it, DECLINE_WORDS) }
         if (intent != null && runCatching { send(intent) }.isSuccess) return true
         if (Build.VERSION.SDK_INT < 28 || !has(context, Manifest.permission.ANSWER_PHONE_CALLS)) return false
         return runCatching { telecom(context).endCall() }.getOrDefault(false)
@@ -171,6 +201,42 @@ object Calls {
             }
         }
         return byContact.values.map { Contact(it.first, it.second) }
+    }
+
+    /** What the call log's [type] is for the PC; null for what isn't a call to show (voicemail, blocked). */
+    fun past(type: Int): String? = when (type) {
+        CallLog.Calls.INCOMING_TYPE, CallLog.Calls.ANSWERED_EXTERNALLY_TYPE -> PastCall.IN
+        CallLog.Calls.OUTGOING_TYPE -> PastCall.OUT
+        CallLog.Calls.MISSED_TYPE -> PastCall.MISSED
+        CallLog.Calls.REJECTED_TYPE -> PastCall.DECLINED
+        else -> null
+    }
+
+    /** The last calls, the newest first; none while "Calls on the PC" is off or the call log isn't allowed. */
+    fun recent(context: Context): List<PastCall> {
+        if (!Store.get(context).callAlerts || !has(context, Manifest.permission.READ_CALL_LOG)) return emptyList()
+        val calls = ArrayList<PastCall>()
+        runCatching {
+            val few = CallLog.Calls.CONTENT_URI.buildUpon().appendQueryParameter(CallLog.Calls.LIMIT_PARAM_KEY, "30").build()
+            context.contentResolver.query(few, arrayOf(CallLog.Calls.CACHED_NAME, CallLog.Calls.NUMBER, CallLog.Calls.NUMBER_PRESENTATION,
+                CallLog.Calls.TYPE, CallLog.Calls.DATE), null, null, "${CallLog.Calls.DATE} DESC")?.use { c ->
+                while (c.moveToNext() && calls.size < 20) {
+                    val kind = past(c.getInt(3)) ?: continue
+                    val number = c.getString(1).orEmpty().takeIf { c.getInt(2) == CallLog.Calls.PRESENTATION_ALLOWED }.orEmpty()
+                    calls += PastCall(c.getString(0)?.takeIf { it.isNotBlank() } ?: name(context, number), number, kind, c.getLong(4))
+                }
+            }
+        }
+        return calls
+    }
+
+    /** Whose number it is, "" when nobody's: the call log doesn't always say. */
+    private fun name(context: Context, number: String): String {
+        if (number.isEmpty() || !has(context, Manifest.permission.READ_CONTACTS)) return ""
+        return runCatching {
+            context.contentResolver.query(Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number)),
+                arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+        }.getOrNull().orEmpty()
     }
 
     /** Sends the contacts to the PC when they changed since last time (or a day went by). */

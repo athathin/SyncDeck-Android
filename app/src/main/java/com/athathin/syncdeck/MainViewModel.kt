@@ -169,7 +169,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun calls(on: Boolean, activity: MainActivity) {
         store.callAlerts = on
-        if (!on) return
+        if (!on) {
+            LinkService.startIfWanted(getApplication())   // takes the last calls away from the PC
+            return
+        }
         if (!store.stayConnected) stayConnected(true)
         if (!MirrorListener.hasAccess(activity)) activity.askForNotificationAccess() else MirrorListener.rebind(activity)
         activity.askForCallPermissions()
@@ -179,6 +182,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** The call permissions were answered: the PC gets the contacts now (for calling by name). */
     fun callsGranted() {
         store.contactsSent = null
+        LinkService.startIfWanted(getApplication())
         viewModelScope.launch(Dispatchers.IO) { Engine.api(getApplication())?.let { runCatching { Calls.sendContacts(getApplication(), it) } } }
     }
 

@@ -87,9 +87,24 @@ data class PcState(
     val notifications: Boolean = false,
     /** The PC shows calls ringing on this phone (and can start calls). */
     val calls: Boolean = false,
+    /** The PC also shows a call in progress (an older SyncDeck would ring for it). */
+    val ongoingCalls: Boolean = false,
+    /** The PC takes the last calls (POST /api/calls). */
+    val recentCalls: Boolean = false,
     /** What was done on the PC to this phone's notifications, for the phone to do too. */
     val commands: List<PcCommand> = emptyList(),
 )
+
+/** A call that is over; [name] and [number] are "" when the phone doesn't know them, [at] is when it began (Unix ms). */
+@Serializable
+data class PastCall(val name: String, val number: String, val kind: String, val at: Long) {
+    companion object {
+        const val IN = "in"
+        const val OUT = "out"
+        const val MISSED = "missed"
+        const val DECLINED = "declined"
+    }
+}
 
 /** What the PC wants done: a notification [key] closed, button [action] pressed or [text] replied; a ringing call answered or declined (with [text] sent); [text] called. */
 @Serializable
@@ -148,13 +163,20 @@ data class PhoneNote(
     val icon: String? = null,
     val picture: String? = null,
     val actions: List<NoteAction> = emptyList(),
-    /** Set when this is a call ringing. */
+    /** Set when this is a call, ringing or in progress. */
     val call: CallInfo? = null,
+    /** A call nobody took, and the number to call back when it is known. */
+    val missed: Boolean = false,
+    val number: String? = null,
 )
 
-/** A call ringing: the caller's number when known, whether the PC may offer Answer, and declining with a text. */
+/**
+ * A call ringing: the caller's number when known, whether the PC may offer Answer, and declining with a text.
+ * [ongoing]: one in progress instead, for [lasted] ms by now (-1: nobody has picked up yet, or the app doesn't say).
+ */
 @Serializable
-data class CallInfo(val number: String? = null, val canAnswer: Boolean = false, val canText: Boolean = false)
+data class CallInfo(val number: String? = null, val canAnswer: Boolean = false, val canText: Boolean = false,
+                    val ongoing: Boolean = false, val lasted: Long = -1)
 
 @Serializable
 data class ContactNumber(val n: String, val label: String? = null)

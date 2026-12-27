@@ -1,5 +1,6 @@
 package com.athathin.syncdeck.data
 
+import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -34,14 +35,16 @@ object Names {
     }
 
     /** "photo.jpg" → "photo (phone copy 2026-12-11 1530).jpg": the phone's version when both sides changed a file. */
-    fun conflictName(path: String, now: LocalDateTime = LocalDateTime.now()): String {
+    fun conflictName(path: String, now: LocalDateTime = LocalDateTime.now(), taken: (String) -> Boolean = { false }): String {
         val slash = path.lastIndexOf('/')
         val dir = if (slash >= 0) path.substring(0, slash + 1) else ""
         val name = path.substring(slash + 1)
         val dot = name.lastIndexOf('.')
         val stem = if (dot > 0) name.substring(0, dot) else name
         val ext = if (dot > 0) name.substring(dot) else ""
-        return "$dir$stem (phone copy ${now.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HHmm"))})$ext"
+        val at = now.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HHmm"))
+        // (renaming onto a file that's there would replace it)
+        return generateSequence(1) { it + 1 }.map { "$dir$stem (phone copy $at${if (it > 1) " $it" else ""})$ext" }.first { !taken(it) }
     }
 
     /** The key two paths share when Windows would see them as one file (it ignores case). */
@@ -51,6 +54,9 @@ object Names {
 /** A file as one side has it. */
 data class Side(val path: String, val size: Long, val mtime: Long) {
     val state get() = "$size:$mtime"
+
+    /** Whether [file] is still as it was listed (not edited since). */
+    fun isStill(file: File) = file.length() == size && file.lastModified() == mtime
 }
 
 /** What both sides looked like after the last sync of a file: what "changed" is measured against. */

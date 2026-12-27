@@ -23,6 +23,9 @@ import okhttp3.Response
 import okio.BufferedSink
 import okio.source
 
+/** How full this phone is; the PC shows it. */
+class Battery(val percent: Int, val charging: Boolean)
+
 /**
  * Talking to SyncDeck on the paired PC. Every call goes over TLS to the pinned certificate with the phone's token. When the
  * address that worked last doesn't answer, the network is asked where the PC is, then its other known addresses are tried.
@@ -38,8 +41,13 @@ class Api(private val pc: SavedPc, private val onHostsChanged: (List<String>) ->
     val pcName get() = pc.name
 
     /** Everything the phone follows; with [waitFor] (the revision it has) the PC answers when something changed. */
-    fun state(waitFor: String? = null): PcState =
-        decode(text(get("/api/state" + (if (waitFor == null) "" else "?wait=$waitFor")), if (waitFor == null) http else longPoll))
+    fun state(waitFor: String? = null, battery: Battery? = null): PcState {
+        val query = listOfNotNull(
+            waitFor?.let { "wait=$it" },
+            battery?.let { "battery=${it.percent}&charging=${if (it.charging) 1 else 0}" },
+        ).joinToString("&")
+        return decode(text(get("/api/state" + if (query.isEmpty()) "" else "?$query"), if (waitFor == null) http else longPoll))
+    }
 
     fun list(folder: String): Listing = decode(text(get("/api/folders/$folder/list")))
 
@@ -112,6 +120,11 @@ class Api(private val pc: SavedPc, private val onHostsChanged: (List<String>) ->
     /** The phone's contacts (names and numbers), so calls can be started from the PC by name. */
     fun contacts(list: List<Contact>) {
         text(post("/api/contacts", json.encodeToString(ContactsBody(list))))
+    }
+
+    /** The last calls, all of them each time. */
+    fun calls(list: List<PastCall>) {
+        text(post("/api/calls", json.encodeToString(CallsBody(list))))
     }
 
     /** Commands from the state that were picked up; [failed]: those that couldn't be done (a call without permission, say). */
@@ -397,3 +410,6 @@ private data class IdsBody(val ids: List<String>, val failed: List<String> = emp
 
 @Serializable
 private data class ContactsBody(val contacts: List<Contact>)
+
+@Serializable
+private data class CallsBody(val calls: List<PastCall>)

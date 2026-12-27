@@ -13,8 +13,8 @@ android {
         applicationId = "com.athathin.syncdeck"
         minSdk = 26          // Android 8.0
         targetSdk = 35
-        versionCode = 10
-        versionName = "0.3.1"
+        versionCode = 19
+        versionName = "0.3.10"
     }
 
     buildTypes {

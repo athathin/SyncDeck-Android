@@ -13,6 +13,7 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Base64
@@ -36,6 +37,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -53,6 +55,11 @@ class MirrorListener : NotificationListenerService() {
     private val icons = ConcurrentHashMap<String, String>()
     /** A ringing call's key → the caller's number (for declining with a text). */
     private val callNumbers = ConcurrentHashMap<String, String>()
+    /** The call that rang last and wasn't taken: its key, app and number, and when it stopped (0: it still rings). */
+    private class Rang(val key: String, val app: String, val number: String?, val until: Long = 0)
+    @Volatile private var rang: Rang? = null
+    /** Calls whose notification has just gone → what tells the PC, unless another one takes its place. */
+    private val ending = ConcurrentHashMap<String, Job>()
     private var api: Api? = null
     private var apiToken: String? = null
     /** After the PC couldn't be reached, notifications aren't sent for a minute (no network search per notification). */
@@ -102,16 +109,35 @@ class MirrorListener : NotificationListenerService() {
         return store.callAlerts && store.pc != null && store.state?.calls == true && LinkService.onHomeNetwork(this)
     }
 
-    /** A call notification: ringing → the PC rings too (once per call); anything else (answered, ended) → the PC stops. */
+    /** The PC is (again) in touch and may know nothing of the calls going on: tell it. */
+    fun callsAgain() {
+        for (sbn in runCatching { activeNotifications }.getOrNull().orEmpty()) {
+            if (Calls.kind(sbn) == null) continue
+            sent.remove(sbn.key)
+            onCall(sbn)
+        }
+    }
+
+    /** A call notification: ringing → the PC rings too (once per call); in progress → it shows that; anything else → the PC stops. */
     private fun onCall(sbn: StatusBarNotification) {
-        if (!Calls.isRinging(sbn) || !sendingCalls()) {
+        ending.remove(sbn.key)?.cancel()
+        val kind = Calls.kind(sbn)
+        if (kind == Calls.Kind.RINGING && rang?.let { it.key == sbn.key && it.until == 0L } != true)
+            rang = Rang(sbn.key, sbn.packageName, runCatching { Calls.number(this, sbn.notification, sbn.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()) }.getOrNull())
+        else if (kind == Calls.Kind.ONGOING) rang = null   // somebody took it
+        val ongoing = kind == Calls.Kind.ONGOING && Store.get(this).state?.ongoingCalls == true
+        if (!(ongoing || kind == Calls.Kind.RINGING) || !sendingCalls()) {
             takeBack(sbn.key)
             return
         }
-        if (sent.containsKey(sbn.key)) return
         val n = sbn.notification
+        val since = if (ongoing) Calls.since(n) else -1
+        val mark = listOf(ongoing, since).hashCode()
+        if (sent[sbn.key] == mark) return
         val person = Calls.person(n)
-        val title = person?.name?.toString()?.takeIf { it.isNotBlank() } ?: n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+        val name = if (Build.VERSION.SDK_INT >= 28) person?.name else null
+        val face = if (Build.VERSION.SDK_INT >= 28) person?.icon else null
+        val title = name?.toString()?.takeIf { it.isNotBlank() } ?: n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
         val number = Calls.number(this, n, title)
         if (number != null) callNumbers[sbn.key] = number
         val note = PhoneNote(
@@ -120,12 +146,13 @@ class MirrorListener : NotificationListenerService() {
             appName = appName(sbn.packageName),
             title = title ?: number ?: "Unknown caller",
             time = sbn.postTime,
-            alert = true,
+            alert = !ongoing,
             icon = appIcon(sbn.packageName),
-            picture = picture(person?.icon ?: n.getLargeIcon()),
-            call = CallInfo(number, Calls.canAnswer(this, n), Calls.canText(this, number)),
+            picture = picture(face ?: n.getLargeIcon()),
+            call = if (ongoing) CallInfo(number, ongoing = true, lasted = if (since > 0) System.currentTimeMillis() - since else -1)
+                   else CallInfo(number, Calls.canAnswer(this, n), Calls.canText(this, number)),
         )
-        sent[sbn.key] = 0
+        sent[sbn.key] = mark
         outbox.trySend { it.notify(note) }
     }
 
@@ -137,7 +164,7 @@ class MirrorListener : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
-        if (Calls.isCall(sbn)) {
+        if (Calls.kind(sbn) != null) {
             onCall(sbn)
             return
         }
@@ -156,7 +183,16 @@ class MirrorListener : NotificationListenerService() {
         outbox.trySend { it.notify(final) }
     }
 
-    override fun onNotificationRemoved(sbn: StatusBarNotification, rankingMap: RankingMap?, reason: Int) = takeBack(sbn.key)
+    override fun onNotificationRemoved(sbn: StatusBarNotification, rankingMap: RankingMap?, reason: Int) {
+        rang?.let { if (it.key == sbn.key) rang = Rang(it.key, it.app, it.number, System.currentTimeMillis()) }
+        if (Calls.kind(sbn) == null || !sent.containsKey(sbn.key)) return takeBack(sbn.key)
+        // The phone app swaps a call's notification for another one (its full-screen page opens, the call is answered): it is
+        // gone for a moment, the call isn't.
+        ending.put(sbn.key, scope.launch {
+            delay(SWAP_MS)
+            if (ending.remove(sbn.key) != null) takeBack(sbn.key)
+        })?.cancel()
+    }
 
     /** The notification [key] is gone (or no longer for the PC): the PC drops it too, if it has it. */
     private fun takeBack(key: String) {
@@ -202,6 +238,9 @@ class MirrorListener : NotificationListenerService() {
             val label = a.title?.toString()?.takeIf { it.isNotBlank() } ?: return@mapIndexedNotNull null
             NoteAction(i, label, reply = a.remoteInputs?.any { it.allowFreeFormInput } == true)
         }
+        val last = rang?.takeIf { it.app == sbn.packageName || sbn.packageName == "com.android.server.telecom" }
+        val quiet = last?.let { if (it.until == 0L) 0L else System.currentTimeMillis() - it.until }
+        val missed = Calls.missed(n.category, Calls.isPhoneApp(this, sbn.packageName), quiet)
         return PhoneNote(
             key = sbn.key,
             app = sbn.packageName,
@@ -213,6 +252,8 @@ class MirrorListener : NotificationListenerService() {
             icon = appIcon(sbn.packageName),
             picture = picture(n.getLargeIcon()),
             actions = actions,
+            missed = missed,
+            number = if (missed) last?.number else null,
         )
     }
 
@@ -232,15 +273,22 @@ class MirrorListener : NotificationListenerService() {
         return Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
     }
 
+    /** Whether it's a button that opens an app (as YouTube's "Play") while Android doesn't let SyncDeck do that from the background. */
+    fun mayNotOpen(c: PcCommand): Boolean {
+        if (c.kind != PcCommand.ACTION || Build.VERSION.SDK_INT < 31 || canOpenApps(this)) return false
+        val sbn = runCatching { getActiveNotifications(arrayOf(c.key)) }.getOrNull()?.firstOrNull()
+        return sbn?.notification?.actions?.getOrNull(c.action)?.actionIntent?.isActivity == true
+    }
+
     /** Does what was done on the PC; false when the notification isn't here any more (or the button wouldn't go). */
     fun perform(c: PcCommand): Boolean {
         val found = runCatching { getActiveNotifications(arrayOf(c.key)) }.getOrNull()?.firstOrNull()
         when (c.kind) {
-            PcCommand.ANSWER -> return Calls.answer(this, found) { send(it, null) }
-            PcCommand.DECLINE -> return Calls.decline(this, found) { send(it, null) }
+            PcCommand.ANSWER -> return Calls.answer(this, found) { send(this, it, null) }
+            PcCommand.DECLINE -> return Calls.decline(this, found) { send(this, it, null) }
             PcCommand.TEXT -> {
                 val number = callNumbers[c.key]
-                val declined = Calls.decline(this, found) { send(it, null) }
+                val declined = Calls.decline(this, found) { send(this, it, null) }
                 return number != null && !c.text.isNullOrBlank() && Calls.text(this, number, c.text) && declined
             }
         }
@@ -253,7 +301,9 @@ class MirrorListener : NotificationListenerService() {
                 }
                 PcCommand.ACTION -> {
                     val a = sbn.notification.actions?.getOrNull(c.action) ?: return false
-                    send(a.actionIntent, null)
+                    if (Build.VERSION.SDK_INT >= 31 && a.actionIntent.isActivity)
+                        OpenActivity.press(this, a.actionIntent, c.key.takeIf { sbn.notification.flags and Notification.FLAG_AUTO_CANCEL != 0 })
+                    else send(this, a.actionIntent, null)
                 }
                 PcCommand.REPLY -> {
                     val a = sbn.notification.actions?.getOrNull(c.action) ?: return false
@@ -264,7 +314,7 @@ class MirrorListener : NotificationListenerService() {
                     val intent = Intent()
                     RemoteInput.addResultsToIntent(inputs, intent, results)
                     if (Build.VERSION.SDK_INT >= 28) RemoteInput.setResultsSource(intent, RemoteInput.SOURCE_FREE_FORM_INPUT)
-                    send(a.actionIntent, intent)
+                    send(this, a.actionIntent, intent)
                 }
                 else -> return false
             }
@@ -276,19 +326,14 @@ class MirrorListener : NotificationListenerService() {
         }
     }
 
-    private fun send(pending: PendingIntent, fill: Intent?) {
-        val options = if (Build.VERSION.SDK_INT >= 34)
-            ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle()
-        else null
-        pending.send(this, 0, fill, null, null, null, options)
-    }
-
     /** Mirroring was turned off: the PC forgets this phone's notifications. */
     fun forgetSent() {
         sent.clear()
     }
 
     companion object {
+        private const val SWAP_MS = 700L
+
         @Volatile
         var instance: MirrorListener? = null
             private set
@@ -298,6 +343,17 @@ class MirrorListener : NotificationListenerService() {
             Notification.CATEGORY_SYSTEM, Notification.CATEGORY_STATUS, Notification.CATEGORY_NAVIGATION,
             Notification.CATEGORY_CALL, Notification.CATEGORY_STOPWATCH,
         )
+
+        /** Does what a notification's button does. */
+        fun send(context: Context, pending: PendingIntent, fill: Intent?) {
+            val options = if (Build.VERSION.SDK_INT >= 34)
+                ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle()
+            else null
+            pending.send(context, 0, fill, null, null, null, options)
+        }
+
+        /** Whether a button pressed on the PC may open its app here ("Display over other apps", which Android asks for since version 10). */
+        fun canOpenApps(context: Context): Boolean = Build.VERSION.SDK_INT < 29 || Settings.canDrawOverlays(context)
 
         /** Whether the user gave SyncDeck notification access (Android's "Device & app notifications"). */
         fun hasAccess(context: Context): Boolean =

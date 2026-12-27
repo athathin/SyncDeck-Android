@@ -60,7 +60,7 @@ object Engine {
             val store = Store.get(context)
             val api = api(context) ?: return@withContext true
             try {
-                val state = known ?: api.state()
+                val state = known ?: api.state(battery = Power.battery(context))
                 store.state = state
                 store.lastContact = System.currentTimeMillis()
                 store.problem = null

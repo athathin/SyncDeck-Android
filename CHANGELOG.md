@@ -3,6 +3,21 @@
 What changed in each version of SyncDeck. The newest version is always on the
 [releases page](https://github.com/athathin/SyncDeck-Android/releases/latest), and SyncDeck installs it by itself (Settings › System).
 
+## 0.3.10 (27 Dec 2026)
+
+New (with SyncDeck 0.4.9 on the PC):
+- The PC knows this phone's battery level and whether it is charging, while the phone stays connected.
+- "Calls on the PC" also tells the PC about a call in progress, and shows the last calls there. Android asks for the call log first:
+  Settings › Notifications & calls › Allow.
+- The PC is told which notifications are missed calls, and the number to call back.
+
+Fixed:
+- Buttons that open their app, such as YouTube's "Play", did nothing when pressed on the PC. Android wants SyncDeck to have "Display over other
+  apps" for that: Settings › Notifications & calls › Allow. A locked phone turns its screen on and asks to be unlocked first.
+- A ringing call went away on the PC after half a second when the phone showed its full-screen call page.
+- A file you edit on the phone while a sync runs is left alone until the next sync, instead of being replaced by the PC's copy.
+- Two "phone copy" files made in the same minute no longer replace each other.
+
 ## 0.3.1 (23 Dec 2026)
 
 Changed:

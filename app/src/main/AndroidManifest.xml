@@ -26,6 +26,10 @@
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.SEND_SMS" />
+    <!-- the last calls, to call back from the PC -->
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <!-- a notification's button pressed on the PC that opens its app here: Android lets only apps with this one do so from the background -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <!-- the app list for "which apps' notifications go to the PC" -->
@@ -152,5 +156,12 @@
             android:name="com.google.mlkit.vision.DEPENDENCIES"
             android:value="barcode_ui" />
         <receiver android:name=".updates.InstallResult" android:exported="false" />
+        <!-- presses a notification's button that opens its app, after unlocking the phone -->
+        <activity
+            android:name=".OpenActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.SyncDeck.Invisible" />
     </application>
 </manifest>

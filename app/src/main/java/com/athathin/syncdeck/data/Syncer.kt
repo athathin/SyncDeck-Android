@@ -72,8 +72,9 @@ class Syncer(private val context: Context, private val api: Api, private val sto
         }
         fun stat(f: File, path: String) = Side(path, f.length(), f.lastModified())
 
-        fun download(path: String, remoteSide: Side, localPath: String?): Side {
-            val target = File(root, localPath ?: path)
+        /** Gets the PC's file; [local] is the phone's one it replaces, as listed (null: there was none). */
+        fun download(path: String, remoteSide: Side, local: Side?): Side {
+            val target = File(root, local?.path ?: path)
             target.parentFile?.mkdirs()
             val part = File(target.parentFile, Names.PART_PREFIX + System.nanoTime().toString(36) + ".part")
             val mtime = try {
@@ -81,6 +82,10 @@ class Syncer(private val context: Context, private val api: Api, private val sto
             } catch (e: IOException) {
                 part.delete()
                 throw e
+            }
+            if (target.exists() && local?.isStill(target) != true) {
+                part.delete()
+                throw ChangedMeanwhile()
             }
             if (target.exists() && !bin.put(target, folder.name, "Replaced by the PC's copy")) {
                 part.delete()
@@ -116,11 +121,12 @@ class Syncer(private val context: Context, private val api: Api, private val sto
                         is Step.BadName -> skipped += s.path
                         is Step.Upload -> upload(s.path, s.local, s.expect)
                         is Step.Download -> {
-                            val r = download(s.path, s.remote, s.local?.path)
+                            val r = download(s.path, s.remote, s.local)
                             remember(s.path, stat(File(root, s.local?.path ?: s.path), s.local?.path ?: s.path), r)
                         }
                         is Step.RemoveLocal -> {
                             val f = File(root, s.local.path)
+                            if (f.exists() && !s.local.isStill(f)) throw ChangedMeanwhile()
                             if (!bin.put(f, folder.name, "Removed on the PC")) throw IOException("${f.name} couldn't be removed on the phone.")
                             scan += f.absolutePath
                             pruneEmpty(root, f.parentFile)
@@ -135,7 +141,7 @@ class Syncer(private val context: Context, private val api: Api, private val sto
                         is Step.Conflict -> {
                             // the phone's version moves aside under a new name and goes up as a new file; the PC's takes the name
                             val original = File(root, s.local.path)
-                            val asidePath = Names.conflictName(s.local.path)
+                            val asidePath = Names.conflictName(s.local.path) { File(root, it).exists() }
                             val aside = File(root, asidePath)
                             if (!original.renameTo(aside)) throw IOException("${original.name} couldn't be renamed on the phone.")
                             scan += original.absolutePath
@@ -164,6 +170,8 @@ class Syncer(private val context: Context, private val api: Api, private val sto
                     422 -> skipped += step.path
                     else -> errors++
                 }
+            } catch (e: ChangedMeanwhile) {
+                // edited on the phone since it was listed: left alone, the next sync sees it
             } catch (e: IOException) {
                 errors++
             } catch (e: SecurityException) {
@@ -185,6 +193,9 @@ class Syncer(private val context: Context, private val api: Api, private val sto
         runCatching { api.report(folder.id, status.report) }
         return status
     }
+
+    /** The phone's file isn't the one that was listed any more. */
+    private class ChangedMeanwhile : IOException()
 
     /** A Compare that found different contents: do what was planned instead. */
     private class Retry(val step: Step) : RuntimeException()

@@ -102,6 +102,14 @@ private fun AlertsPage(vm: MainViewModel, activity: MainActivity, tick: Long) {
                 Spacer(Modifier.height(6.dp))
                 Muted("The PC isn't showing them: turn on \"Show the phone's notifications\" in SyncDeck's Settings there (SyncDeck 0.2 or newer).", 12, Pd.Warn)
             }
+            if (access && !remember(tick) { MirrorListener.canOpenApps(activity) }) {
+                Spacer(Modifier.height(6.dp))
+                Muted("Some buttons open their app, such as YouTube's \"Play\". For those to work from the PC, Android wants SyncDeck to have \"Display over other apps\".", 12, Pd.Warn)
+                Row {
+                    TextButton(onClick = activity::askToOpenApps) { Text("Allow") }
+                    TextButton(onClick = activity::openAppInfo) { Text("App info") }
+                }
+            }
             TextButton(onClick = { vm.pickingApps = true }) {
                 val off = remember(tick) { store.mirrorBlocked.size }
                 Text(if (off == 0) "Apps: all" else "Apps: all but $off")
@@ -128,6 +136,7 @@ private fun AlertsPage(vm: MainViewModel, activity: MainActivity, tick: Long) {
                         android.Manifest.permission.ANSWER_PHONE_CALLS -> "answering"
                         android.Manifest.permission.CALL_PHONE -> "calling"
                         android.Manifest.permission.READ_CONTACTS -> "contacts"
+                        android.Manifest.permission.READ_CALL_LOG -> "recent calls"
                         else -> "texts"
                     }
                 }
